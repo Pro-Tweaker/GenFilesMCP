@@ -45,7 +45,7 @@ def check_knowledge_exists(url: str, token: str) -> dict:
     """
 
     # Ensure the URL ends with '/api/v1/knowledge/list'
-    endpoint = f'{url}/api/v1/knowledge/list'
+    endpoint = f'{url}/api/v1/knowledge'
 
     # Prepare headers for the request
     headers = {

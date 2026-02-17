@@ -1,29 +1,47 @@
-Generate a PowerPoint presentation using a Python script. Returns a markdown hyperlink for downloading the generated file.
+Generate a PowerPoint presentation using structured slide definitions.
 
-Template structure:
-```python
-def power_point():
-    # Allowed packages
-    import numpy as np
-    from pptx import Presentation
+## Parameters
 
-    # Import here other pptx packages you need, but do not import other packages that are not allowed.
+- **title** (string, optional): Presentation title
+- **slides** (array): List of slide definitions
+- **file_name** (string): Presentation filename without extension
 
-    # Buffer to save the PowerPoint file, previously defined in the server.py file
-    PPTX_BUFFER = pptx_buffer # Do not modify this line, it is defined in the server.py file
+## Slide Definition
 
-    # Initialize a new Presentation instance
-    prs = Presentation() # slides ratio has to be 16:9 not 4:3
-
-    # Generate here the necessary transformations for generating the PowerPoint presentation according to the user's request. Use titles, subtitles, diagrams, tables, colors, clear fonts, and other elements to make the presentation visually appealing and easy to understand.
-
-    # Save the presentation
-    prs.save(PPTX_BUFFER) # Do not modify this line, it is defined in the server.py file
-
-    return f"PowerPoint file created successfully!"
-
-# Invoke the function to generate the PowerPoint presentation
-power_point()
+### Title Slide
+```json
+{
+  "title": "Presentation Title",
+  "subtitle": "Subtitle",
+  "layout": "title_slide"
+}
 ```
 
-Provide a complete Python script following this template to generate your PowerPoint presentation.
+### Content Slide
+```json
+{
+  "title": "Slide Title",
+  "content": [
+    {"type": "bullet", "text": "First bullet point"},
+    {"type": "bullet", "text": "Second bullet point"}
+  ],
+  "layout": "title_and_content"
+}
+```
+
+## Layout Options
+
+- **title_slide**: Title and subtitle
+- **title_and_content**: Title with bulleted content
+- **blank**: Blank slide
+
+## Features
+
+- Multiple slides with different layouts
+- Bulleted and numbered content
+- Text formatting (bold, italic, size, color)
+- Hierarchical bullet points (using level property)
+
+## Example Presentation
+
+Create a multi-slide presentation with title slide, content slides, and formatted text.

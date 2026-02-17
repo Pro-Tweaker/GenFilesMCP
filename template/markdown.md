@@ -1,29 +1,62 @@
-Generate a Markdown document using a Python script. Returns a markdown hyperlink for downloading the generated file.
+Generate a Markdown document using structured content definitions.
 
-Template structure:
-```python
-# Allowed packages
-# Note: For simple Markdown, no additional packages are needed. pypandoc is optional for advanced formatting.
+## Parameters
 
-# Buffer to save the Markdown file, previously defined in the server.py file
-# IMPORTANT: MD_BUFFER is a BytesIO buffer (in-memory file-like object), not a file path.
-# Writing to it saves in RAM, not on disk. Always encode text to bytes with .encode('utf-8').
-MD_BUFFER = md_buffer # Do not modify this line, it is defined in the server.py file
+- **content** (array): List of markdown content items
+- **file_name** (string): Markdown filename without extension
 
-def markdown():
-    # Step 1: Build a Markdown document according to the user's request.
-    # Use triple quotes for multi-line strings to avoid syntax errors.
-    markdown_content = """# Example Markdown Document here"""
+## Content Item Types
 
-    # Step 2: Save the content to the buffer (recommended method for simple Markdown)
-    # This writes directly to memory (RAM), no disk involved.
-    MD_BUFFER.write(markdown_content.encode('utf-8'))
-
-
-    return "Markdown file created successfully!"
-
-# Invoke the function to generate the markdown document
-markdown()
+### Heading
+```json
+{"type": "heading", "text": "Title", "level": 1}
 ```
 
-Provide a complete Python script following this template to generate your Markdown document.
+### Paragraph
+```json
+{"type": "paragraph", "text": "Regular paragraph text"}
+```
+
+### Table
+```json
+{"type": "table", "headers": ["Header 1", "Header 2"], "rows": [["Data 1", "Data 2"], ["Data 3", "Data 4"]]}
+```
+
+### List (Unordered)
+```json
+{"type": "list", "items": ["Item 1", "Item 2"], "ordered": false}
+```
+
+### List (Ordered)
+```json
+{"type": "list", "items": ["First", "Second"], "ordered": true}
+```
+
+### Code Block
+```json
+{"type": "code", "text": "code snippet", "language": "python"}
+```
+
+### Blockquote
+```json
+{"type": "quote", "text": "quoted text"}
+```
+
+### Image
+```json
+{"type": "image", "url": "path/to/image.png", "alt": "Image description"}
+```
+
+### Link
+```json
+{"type": "link", "text": "Link text", "url": "http://example.com"}
+```
+
+### Horizontal Rule
+```json
+{"type": "hr"}
+```
+
+## Example Document
+
+Create a markdown document with headings, tables, lists, and code blocks using JSON-based content definitions.

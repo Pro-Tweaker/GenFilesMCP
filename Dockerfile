@@ -16,8 +16,9 @@ WORKDIR /app
 COPY pyproject.toml ./
 COPY uv.lock ./
 
-# Copy template directorie into the container
+# Copy template and tools directories into the container
 COPY template/ ./template/
+COPY tools/ ./tools/
 COPY utils/ ./utils/
 
 # Install dependencies using UV, leveraging cache for faster builds

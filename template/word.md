@@ -1,29 +1,43 @@
-Generate a Word document using a Python script. Returns a markdown hyperlink for downloading the generated file.
+Generate a Word document using structured content definitions. Supports formatted headings, paragraphs, tables, lists, images, and page breaks.
 
-Template structure:
-```python
-def word():
-    # Allowed packages
-    import numpy as np
-    from docx import Document
+## Parameters
 
-    # Import here other docx packages you need, but do not import other packages that are not allowed.
+- **title** (string, optional): Document title
+- **author** (string, optional): Document author  
+- **content** (array): List of content items
 
-    # Buffer to save the docx file, previously defined in the server.py file
-    DOCX_BUFFER = docx_buffer # Do not modify this line, it is defined in the server.py file
+## Content Item Types
 
-    # Initialize a new Document instance
-    doc = Document()
-
-    # Generate here the necessary transformations for generating the word document to the user's request. 
-
-    # Save the presentation
-    doc.save(DOCX_BUFFER) # Do not modify this line, it is defined in the server.py file
-
-    return f"Word file created successfully!"
-
-# Invoke the function to generate the word document
-word()
+### Heading
+```json
+{"type": "heading", "text": "Title", "level": 1, "bold": true, "size": 24, "color": "003366"}
 ```
 
-Provide a complete Python script following this template to generate your Word document.
+### Paragraph
+```json
+{"type": "paragraph", "text": "Text", "size": 12, "bold": false, "italic": false, "color": "000000"}
+```
+
+### Table
+```json
+{"type": "table", "rows": 2, "cols": 3, "data": [["H1", "H2", "H3"], ["D1", "D2", "D3"]], "header_format": {"bold": true}}
+```
+
+### List
+```json
+{"type": "list", "items": ["Item 1", "Item 2"], "style": "bullet"}
+```
+
+### Page Break
+```json
+{"type": "page_break"}
+```
+
+### Image
+```json
+{"type": "image", "path": "/path/image.png", "width": 5}
+```
+
+## Example
+
+Create a report with headings, tables, and lists using JSON-based content definitions.

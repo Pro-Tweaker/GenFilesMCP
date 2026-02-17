@@ -1,7 +1,19 @@
 
 # GenFilesMCP 🧩
 
-GenFilesMCP is a Model Context Protocol (MCP) server that generates PowerPoint, Excel, Word, or Markdown files from user requests and chat context. This MCP executes Python templates to produce files, uploads them to an Open Web UI (OWUI) endpoint, and stores them in the user's personal knowledge base. Additionally, it supports analyzing and reviewing existing Word documents by extracting their structure and adding comments for corrections, grammar suggestions, or idea enhancements.
+GenFilesMCP is a Model Context Protocol (MCP) server that generates PowerPoint, Excel, Word, and Markdown files using **structured tool parameters** (no code execution). The MCP server processes document definitions, uploads generated files to Open Web UI (OWUI), and stores them in the user's personal knowledge base. Additionally, it supports analyzing and reviewing existing Word documents.
+
+## Key Update: Structured Tools (v0.3.0+)
+
+**🎉 The project now uses structured tools instead of Python code generation!**
+
+This means:
+- ✅ **Safe**: No arbitrary Python code execution
+- ✅ **Predictable**: Consistent document generation  
+- ✅ **Type-safe**: Parameters are validated with Pydantic
+- ✅ **Based on proven patterns** from Office-Word-MCP-Server
+
+See [REFACTORING.md](REFACTORING.md) for detailed migration guide.
 
 ## Table of Contents
 
@@ -35,9 +47,23 @@ GenFilesMCP is a Model Context Protocol (MCP) server that generates PowerPoint, 
 
 ## Status
 
-This release is **v0.2.2**. It includes a fix derived from [Open Web UI Discussion #15192](https://github.com/open-webui/open-webui/discussions/15192) to prevent errors when uploading files to knowledge collections. This ensures that users who want to save documents generated or reviewed by their LLM using GenFilesMCP can use the parameter `ENABLE_CREATE_KNOWLEDGE=true` without losing the possibility of using RAG.
+**v0.3.0 - Major Update: Structured Tools**
 
-The `ENABLE_CREATE_KNOWLEDGE` variable lets deployments choose whether generated or reviewed files are automatically added to users' knowledge collections. The original behavior (downloading files from chats) remains unchanged for end users.
+This version introduces a **major architectural change**:
+- ✅ **Structured JSON Parameters**: Tools now use JSON content definitions instead of Python code execution
+- ✅ **Safe & Predictable**: No arbitrary code execution, type-safe parameter validation
+- ✅ **Based on Proven Patterns**: Uses architecture from Office-Word-MCP-Server project
+- ✅ **Better Documentation**: Clear examples for each tool type
+
+**Migrating from v0.2.2?** See [REFACTORING.md](REFACTORING.md) and [EMPTY_FILES_FIX.md](EMPTY_FILES_FIX.md)
+
+Previous versions used Python template execution. This approach is now replaced with:
+- `generate_word()` - Accepts structured `content` array
+- `generate_excel()` - Accepts structured `sheets` array  
+- `generate_powerpoint()` - Accepts structured `slides` array
+- `generate_markdown()` - Accepts structured `content` array
+
+See [Tool Usage Guide](#tool-usage-guide) for examples.
 
 > **Note:** If you encounter any errors, please create an issue so we can review it. In the meantime, you can set `ENABLE_CREATE_KNOWLEDGE=false`; this will not affect the file generation or review capabilities.
 
@@ -289,6 +315,185 @@ For optimal results, create a custom agent in Open Web UI:
 2. Create a new agent called **FileGenAgent**
 3. Use this system prompt for the agent
 4. Tested successfully with **GPT-5 Thinking mini**
+
+## Tool Usage Guide
+
+GenFilesMCP provides four document generation tools that accept **structured JSON parameters** instead of Python code. Each tool requires:
+
+1. **content/slides/sheets** (REQUIRED): The document structure as JSON
+2. **file_name** (REQUIRED): Output filename without extension
+3. **user_id** (OPTIONAL): User ID for knowledge base integration
+
+### generate_word
+
+Create Word documents with headings, paragraphs, tables, lists, images, and page breaks.
+
+**Parameters:**
+- `content` (required): Array of content items
+- `file_name` (required): Output filename
+- `title` (optional): Document title
+- `author` (optional): Document author
+- `user_id` (optional): User ID
+
+**Example:**
+```python
+{
+  "content": [
+    {
+      "type": "heading",
+      "text": "Sales Report Q1 2024",
+      "level": 1,
+      "bold": true,
+      "size": 28,
+      "color": "003366"
+    },
+    {
+      "type": "paragraph",
+      "text": "This report summarizes sales performance for the first quarter."
+    },
+    {
+      "type": "table",
+      "rows": 3,
+      "cols": 4,
+      "data": [
+        ["Month", "Revenue", "Expenses", "Profit"],
+        ["January", "$50K", "$20K", "$30K"],
+        ["February", "$55K", "$22K", "$33K"]
+      ],
+      "header_format": {"bold": true, "bg_color": "E7E6E6"}
+    },
+    {
+      "type": "list",
+      "items": ["Increased market share", "New partnerships formed", "Team expansion"],
+      "style": "bullet"
+    }
+  ],
+  "file_name": "Q1_Sales_Report",
+  "title": "Sales Report",
+  "author": "Finance Team",
+  "user_id": "user_123"
+}
+```
+
+### generate_excel
+
+Create Excel workbooks with multiple sheets, formatting, headers, and data.
+
+**Parameters:**
+- `sheets` (required): Array of sheet definitions
+- `file_name` (required): Output filename
+- `user_id` (optional): User ID
+
+**Example:**
+```python
+{
+  "sheets": [
+    {
+      "name": "Sales Data",
+      "data": [
+        ["Product", "Q1", "Q2", "Q3", "Q4"],
+        ["Widget A", 100, 120, 150, 180],
+        ["Widget B", 80, 95, 110, 130],
+        ["Widget C", 60, 70, 85, 100]
+      ],
+      "header_format": {"bold": true, "bg_color": "4472C4", "text_color": "FFFFFF"},
+      "column_widths": [15, 12, 12, 12, 12]
+    },
+    {
+      "name": "Forecast",
+      "data": [
+        ["Quarter", "Projected Revenue"],
+        ["Q1 2024", "$230,000"],
+        ["Q2 2024", "$285,000"],
+        ["Q3 2024", "$345,000"]
+      ]
+    }
+  ],
+  "file_name": "Sales_Analysis_2024",
+  "user_id": "user_123"
+}
+```
+
+### generate_powerpoint
+
+Create PowerPoint presentations with title slides, content slides, and bulleted lists.
+
+**Parameters:**
+- `slides` (required): Array of slide definitions
+- `file_name` (required): Output filename
+- `title` (optional): Presentation title
+- `user_id` (optional): User ID
+
+**Example:**
+```python
+{
+  "slides": [
+    {
+      "title": "Quarterly Business Review",
+      "subtitle": "Q1 2024 Performance",
+      "layout": "title_slide"
+    },
+    {
+      "title": "Key Highlights",
+      "content": [
+        {"type": "bullet", "text": "Revenue increased by 15%"},
+        {"type": "bullet", "text": "Customer satisfaction up to 92%"},
+        {"type": "bullet", "text": "Team expanded to 250 members"}
+      ],
+      "layout": "title_and_content"
+    },
+    {
+      "title": "Strategic Initiatives",
+      "content": [
+        {"type": "bullet", "text": "Market expansion in APAC", "level": 0},
+        {"type": "bullet", "text": "Japan and Singapore offices opening", "level": 1},
+        {"type": "bullet", "text": "AI research partnership", "level": 0}
+      ],
+      "layout": "title_and_content"
+    }
+  ],
+  "file_name": "Q1_Business_Review",
+  "title": "Quarterly Review",
+  "user_id": "user_123"
+}
+```
+
+### generate_markdown
+
+Create Markdown documents with headings, paragraphs, tables, lists, code blocks, and more.
+
+**Parameters:**
+- `content` (required): Array of markdown content items
+- `file_name` (required): Output filename
+- `user_id` (optional): User ID
+
+**Example:**
+```python
+{
+  "content": [
+    {"type": "heading", "text": "API Documentation", "level": 1},
+    {"type": "paragraph", "text": "Complete API reference for version 2.0"},
+    {"type": "heading", "text": "Authentication", "level": 2},
+    {
+      "type": "code",
+      "text": "curl -H 'Authorization: Bearer YOUR_TOKEN' https://api.example.com",
+      "language": "bash"
+    },
+    {"type": "heading", "text": "Endpoints", "level": 2},
+    {
+      "type": "table",
+      "headers": ["Method", "Endpoint", "Description"],
+      "rows": [
+        ["GET", "/api/users", "List all users"],
+        ["POST", "/api/users", "Create user"],
+        ["GET", "/api/users/{id}", "Get user by ID"]
+      ]
+    }
+  ],
+  "file_name": "API_Documentation",
+  "user_id": "user_123"
+}
+```
 
 ## Usage Examples
 

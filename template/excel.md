@@ -1,30 +1,34 @@
-Generate an Excel workbook using a Python script. Returns a markdown hyperlink for downloading the generated file.
+Generate an Excel workbook using structured sheet and data definitions.
 
-Template structure:
-```python
-# Allowed packages
-import numpy as np
-from openpyxl import Workbook
+## Parameters
 
-# Import here other xlsx packages you need, but do not import other packages that are not allowed.
+- **sheets** (array): List of sheet definitions  
+- **file_name** (string): Workbook filename without extension
 
-# Buffer to save excel file, previously defined in the server.py file
-XLSX_BUFFER = xlsx_buffer # Do not modify this line, it is defined in the server.py file
+## Sheet Definition
 
-def excel():
-    # Initialize a new Workbook instance
-    wb = Workbook()
-
-    # Apply the required data transformations to build the Excel workbook based on the user's request.
-    # Create the necessary worksheets, populate tables, add charts, and format cells for clarity and visual appeal.
-
-    # Save the Excel workbook
-    wb.save(XLSX_BUFFER) # Do not modify this line, it is defined in the server.py file
-
-    return f"Excel file created successfully!"
-
-# Invoke the function to generate the Excel file
-excel()
+```json
+{
+  "name": "Sheet1",
+  "data": [
+    ["Header 1", "Header 2", "Header 3"],
+    ["Data 1", "Data 2", "Data 3"],
+    ["Data 4", "Data 5", "Data 6"]
+  ],
+  "header_format": {"bold": true, "bg_color": "CCCCCC"},
+  "data_format": {"size": 11},
+  "column_widths": [15, 20, 15]
+}
 ```
 
-Provide a complete Python script following this template to generate your Excel workbook.
+## Features
+
+- Multiple sheets support
+- Header row formatting (bold, colors, alignment)
+- Data row formatting
+- Custom column widths
+- Cell alignment and styling
+
+## Example Multi-Sheet Workbook
+
+Create a workbook with multiple sheets containing formatted data tables.

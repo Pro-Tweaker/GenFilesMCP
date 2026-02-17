@@ -1,7 +1,7 @@
 # Native libraries
 from json import dumps
 from os import getenv
-from typing import Annotated, Literal, List, Tuple
+from typing import Annotated, Literal, List, Tuple, Dict, Any, Optional
 from enum import Enum
 from pathlib import Path
 from io import BytesIO
@@ -21,6 +21,9 @@ from utils.load_md_templates import load_md_templates
 from utils.upload_file import upload_file
 from utils.download_file import download_file
 from utils.knowledge import create_knowledge
+
+# Document generation tools
+from tools import build_word_document, build_excel_document, build_powerpoint_document, build_markdown_document
 
 # Parameters
 URL = getenv('OWUI_URL',)
@@ -46,39 +49,44 @@ mcp = FastMCP(
 @mcp.tool(
     name = "generate_powerpoint",
     title = "Generate PowerPoint presentation",
-    description = POWERPOINT_TEMPLATE
+    description = "Generate a PowerPoint presentation using structured slide definitions."
 )
 async def generate_powerpoint(
-    python_script: Annotated[
-        str, 
-        Field(description="Complete Python script that generates the PowerPoint presentation using the provided template.")
+    slides: Annotated[
+        List[Dict[str, Any]],
+        Field(description="REQUIRED: List of slide definitions. Example: [{\"title\": \"Title\", \"subtitle\": \"Subtitle\", \"layout\": \"title_slide\"}]")
     ],
     file_name: Annotated[
         str, 
-        Field(description="Desired name for the generated PowerPoint file without the extension.")
+        Field(description="REQUIRED: Name for the generated PowerPoint file without extension.")
     ],
+    title: Annotated[
+        Optional[str],
+        Field(description="Optional presentation title for metadata")
+    ] = None,
     user_id: Annotated[
         str,
-        Field(description="User ID to associate the knowledge base with the correct user.")
-    ],
-    ctx: Context[ServerSession, None]
+        Field(description="Optional user ID to associate with knowledge base")
+    ] = "",
+    ctx: Context[ServerSession, None] = None
 ) -> dict:
     """
-    Generate a PowerPoint file using a Python script.
+    Generate a PowerPoint presentation using structured slide definitions.
+    
+    Slide definition examples:
+    - {"title": "Title Slide", "subtitle": "Subtitle", "layout": "title_slide"}
+    - {"title": "Content", "content": [{"type": "bullet", "text": "Item 1"}], "layout": "title_and_content"}
 
     Returns:
         dict: Contains 'file_path_download' with a markdown hyperlink for downloading the generated PowerPoint file.
-              Format: "[Download {filename}.pptx](/api/v1/files/{id}/content)"
     """
     try:
         # Create a buffer for the PowerPoint file
         buffer = BytesIO()
         buffer.name = f'{file_name}.pptx'
-        context = {"pptx_buffer": buffer}
-        exec(python_script, context)
-
-        # Reset buffer position to start
-        buffer.seek(0)
+        
+        # Build presentation using structured content
+        build_powerpoint_document(buffer, title=title, slides=slides)
 
         # Retrieve authorization header from the request context
         try:
@@ -86,6 +94,7 @@ async def generate_powerpoint(
             logger.info(f"Received authorization header!")
         except:
             logger.error(f"Error retrieving authorization header")
+            bearer_token = None
 
         # Upload the generated PowerPoint file
         response, request_data = upload_file(
@@ -97,8 +106,7 @@ async def generate_powerpoint(
         )
 
         # If upload is successful, add to knowledge base
-        if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE:
-            # create knowledge base if not exists
+        if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE and user_id:
             create_knowledge_status = create_knowledge(
                 url=URL, 
                 token=bearer_token,
@@ -112,15 +120,17 @@ async def generate_powerpoint(
         elif "error" in response:
             logger.error(f"Error uploading the file.")
         else:
-            logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false")
+            logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false or user_id is empty")
 
         return response 
     
     except Exception as e:
+        error_msg = str(e)
+        logger.error(f"Error generating PowerPoint presentation: {error_msg}")
         return dumps(
             {
                 "error": {
-                    "message": str(e)
+                    "message": error_msg
                 }
             }, 
             indent=4, 
@@ -130,39 +140,48 @@ async def generate_powerpoint(
 @mcp.tool(
     name = "generate_excel",
     title = "Generate Excel workbook",
-    description = EXCEL_TEMPLATE
+    description = "Generate an Excel workbook using structured sheet and data definitions."
 )
 async def generate_excel(
-    python_script: Annotated[
-        str, 
-        Field(description="Complete Python script that generates the Excel workbook using the provided template.")
+    sheets: Annotated[
+        List[Dict[str, Any]],
+        Field(description="REQUIRED: List of sheet definitions. Example: [{\"name\": \"Sheet1\", \"data\": [\"Header 1\", \"Header 2\"], [\"Data 1\", \"Data 2\"]]}]")
     ],
     file_name: Annotated[
         str, 
-        Field(description="Desired name for the generated Excel file without the extension.")
+        Field(description="REQUIRED: Name for the generated Excel file without extension.")
     ],
     user_id: Annotated[
         str,
-        Field(description="User ID to associate the knowledge base with the correct user.")
-    ],
-    ctx: Context[ServerSession, None]
+        Field(description="Optional user ID to associate with knowledge base")
+    ] = "",
+    ctx: Context[ServerSession, None] = None
 ) -> dict:
     """
-    Generate an Excel file using a Python script.
+    Generate an Excel workbook using structured sheet definitions.
+    
+    Sheet definition example:
+    {
+        "name": "Sheet1",
+        "data": [
+            ["Header 1", "Header 2", "Header 3"],
+            ["Data 1", "Data 2", "Data 3"],
+            ["Data 4", "Data 5", "Data 6"]
+        ],
+        "header_format": {"bold": true, "color": "CCCCCC"},
+        "column_widths": [15, 20, 15]
+    }
 
     Returns:
         dict: Contains 'file_path_download' with a markdown hyperlink for downloading the generated Excel file.
-              Format: "[Download {filename}.xlsx](/api/v1/files/{id}/content)"
     """
     try:
         # Create a buffer for the Excel file
         buffer = BytesIO()
         buffer.name = f'{file_name}.xlsx'
-        context = {"xlsx_buffer": buffer}
-        exec(python_script, context)
-
-        # Reset buffer position to start
-        buffer.seek(0)
+        
+        # Build workbook using structured content
+        build_excel_document(buffer, sheets=sheets)
 
         # Retrieve authorization header from the request context
         try:
@@ -170,6 +189,7 @@ async def generate_excel(
             logger.info(f"Received authorization header!")
         except:
             logger.error(f"Error retrieving authorization header")
+            bearer_token = None
 
         # Upload the generated Excel file
         response, request_data = upload_file(
@@ -181,8 +201,7 @@ async def generate_excel(
         )
 
         # If upload is successful, add to knowledge base
-        if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE:
-            # create knowledge base if not exists
+        if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE and user_id:
             create_knowledge_status = create_knowledge(
                 url=URL, 
                 token=bearer_token,
@@ -196,15 +215,17 @@ async def generate_excel(
         elif "error" in response:
             logger.error(f"Error uploading the file.")
         else:
-            logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false")
+            logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false or user_id is empty")
 
         return response 
     
     except Exception as e:
+        error_msg = str(e)
+        logger.error(f"Error generating Excel document: {error_msg}")
         return dumps(
             {
                 "error": {
-                    "message": str(e)
+                    "message": error_msg
                 }
             }, 
             indent=4, 
@@ -214,39 +235,51 @@ async def generate_excel(
 @mcp.tool(
     name = "generate_word",
     title = "Generate Word document",
-    description = WORD_TEMPLATE
+    description = "Generate a Word document using structured content definitions with formatting, tables, lists, and more."
 )
 async def generate_word(
-    python_script: Annotated[
-        str, 
-        Field(description="Complete Python script that generates the Word document using the provided template.")
+    content: Annotated[
+        List[Dict[str, Any]],
+        Field(description="REQUIRED: List of content items. Example: [{\"type\": \"heading\", \"text\": \"Title\", \"level\": 1}, {\"type\": \"paragraph\", \"text\": \"Text here\"}]")
     ],
     file_name: Annotated[
         str, 
-        Field(description="Desired name for the generated Word file without the extension.")
+        Field(description="REQUIRED: Name for the generated Word file without extension.")
     ],
+    title: Annotated[
+        Optional[str],
+        Field(description="Optional document title for metadata")
+    ] = None,
+    author: Annotated[
+        Optional[str],
+        Field(description="Optional document author for metadata")
+    ] = None,
     user_id: Annotated[
         str,
-        Field(description="User ID to associate the knowledge base with the correct user.")
-    ],
-    ctx: Context[ServerSession, None]
+        Field(description="Optional user ID to associate with knowledge base")
+    ] = "",
+    ctx: Context[ServerSession, None] = None
 ) -> dict:
     """
-    Generate a Word file using a Python script.
+    Generate a Word document using structured content definitions.
+    
+    Content item examples:
+    - {"type": "heading", "text": "Title", "level": 1, "bold": true, "size": 24, "color": "003366"}
+    - {"type": "paragraph", "text": "Regular text", "size": 12, "bold": false}
+    - {"type": "table", "rows": 2, "cols": 3, "data": [["H1", "H2", "H3"], ["D1", "D2", "D3"]]}
+    - {"type": "list", "items": ["Item 1", "Item 2"], "style": "bullet"}
+    - {"type": "page_break"}
 
     Returns:
         dict: Contains 'file_path_download' with a markdown hyperlink for downloading the generated Word file.
-              Format: "[Download {filename}.docx](/api/v1/files/{id}/content)"
     """
     try:
         # Create a buffer for the Word file
         buffer = BytesIO()
         buffer.name = f'{file_name}.docx'
-        context = {"docx_buffer": buffer}
-        exec(python_script, context)
-
-        # Reset buffer position to start
-        buffer.seek(0)
+        
+        # Build document using structured content
+        build_word_document(buffer, title=title, author=author, content=content)
 
         # Retrieve authorization header from the request context
         try:
@@ -254,6 +287,7 @@ async def generate_word(
             logger.info(f"Received authorization header!")
         except:
             logger.error(f"Error retrieving authorization header")
+            bearer_token = None
 
         # Upload the generated Word file
         response, request_data = upload_file(
@@ -265,7 +299,7 @@ async def generate_word(
         )
 
         # If upload is successful, add to knowledge base
-        if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE:
+        if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE and user_id:
             # create knowledge base if not exists
             create_knowledge_status = create_knowledge(
                 url=URL, 
@@ -280,15 +314,17 @@ async def generate_word(
         elif "error" in response:
             logger.error(f"Error uploading the file.")
         else:
-            logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false")
+            logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false or user_id is empty")
 
         return response 
     
     except Exception as e:
+        error_msg = str(e)
+        logger.error(f"Error generating Word document: {error_msg}")
         return dumps(
             {
                 "error": {
-                    "message": str(e)
+                    "message": error_msg
                 }
             }, 
             indent=4, 
@@ -296,41 +332,49 @@ async def generate_word(
         )
 
 @mcp.tool(
-    name = "generate_markdown",
-    title = "Generate Markdown document",
-    description = MARKDOWN_TEMPLATE
-) 
+    name="generate_markdown",
+    title="Generate Markdown document",
+    description="Generate a Markdown document using structured content definitions."
+)
 async def generate_markdown(
-    python_script: Annotated[
-        str, 
-        Field(description="Complete Python script that generates the Markdown document using the provided template.")
+    content: Annotated[
+        List[Dict[str, Any]],
+        Field(description="REQUIRED: List of markdown content items. Example: [{\"type\": \"heading\", \"text\": \"Title\", \"level\": 1}]")
     ],
     file_name: Annotated[
-        str, 
-        Field(description="Desired name for the generated Markdown file without the extension.")
+        str,
+        Field(description="REQUIRED: Name for the generated Markdown file without extension.")
     ],
     user_id: Annotated[
         str,
-        Field(description="User ID to associate the knowledge base with the correct user.")
-    ],
-    ctx: Context[ServerSession, None]
+        Field(description="Optional user ID to associate with knowledge base")
+    ] = "",
+    ctx: Context[ServerSession, None] = None
 ) -> dict:
     """
-    Generate a Markdown file using a Python script.
+    Generate a Markdown document using structured content definitions.
+    
+    Content item types:
+    - {"type": "heading", "text": "Title", "level": 1}
+    - {"type": "paragraph", "text": "Text"}
+    - {"type": "table", "headers": ["H1", "H2"], "rows": [["D1", "D2"]]}
+    - {"type": "list", "items": ["Item 1"], "ordered": false}
+    - {"type": "code", "text": "code", "language": "python"}
+    - {"type": "quote", "text": "quoted text"}
+    - {"type": "image", "url": "path.png", "alt": "Description"}
+    - {"type": "link", "text": "Link", "url": "http://example.com"}
+    - {"type": "hr"}
 
     Returns:
-        dict: Contains 'file_path_download' with a markdown hyperlink for downloading the generated Markdown file.
-              Format: "[Download {filename}.md](/api/v1/files/{id}/content)"
+        dict: Contains 'file_path_download' with a markdown hyperlink for downloading the generated file.
     """
     try:
         # Create a buffer for the Markdown file
         buffer = BytesIO()
         buffer.name = f'{file_name}.md'
-        context = {"md_buffer": buffer}
-        exec(python_script, context)
-
-        # Reset buffer position to start
-        buffer.seek(0)
+        
+        # Build markdown using structured content
+        build_markdown_document(buffer, content=content)
 
         # Retrieve authorization header from the request context
         try:
@@ -338,6 +382,7 @@ async def generate_markdown(
             logger.info(f"Received authorization header!")
         except:
             logger.error(f"Error retrieving authorization header")
+            bearer_token = None
 
         # Upload the generated Markdown file
         response, request_data = upload_file(
@@ -349,8 +394,7 @@ async def generate_markdown(
         )
 
         # If upload is successful, add to knowledge base
-        if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE:
-            # create knowledge base if not exists
+        if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE and user_id:
             create_knowledge_status = create_knowledge(
                 url=URL, 
                 token=bearer_token,
@@ -364,15 +408,17 @@ async def generate_markdown(
         elif "error" in response:
             logger.error(f"Error uploading the file.")
         else:
-            logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false")
+            logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false or user_id is empty")
 
         return response 
     
     except Exception as e:
+        error_msg = str(e)
+        logger.error(f"Error generating Markdown document: {error_msg}")
         return dumps(
             {
                 "error": {
-                    "message": str(e)
+                    "message": error_msg
                 }
             }, 
             indent=4, 
