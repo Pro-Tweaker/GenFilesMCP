@@ -80,23 +80,27 @@ async def generate_powerpoint(
     Returns:
         dict: Contains 'file_path_download' with a markdown hyperlink for downloading the generated PowerPoint file.
     """
+    logger.info(f"Tool invoked: generate_powerpoint - file_name={file_name}, slides_count={len(slides) if slides else 0}, user_id={user_id}")
     try:
         # Create a buffer for the PowerPoint file
+        logger.debug("Creating buffer for PowerPoint file")
         buffer = BytesIO()
         buffer.name = f'{file_name}.pptx'
         
         # Build presentation using structured content
+        logger.debug(f"Building PowerPoint presentation with {len(slides) if slides else 0} slides")
         build_powerpoint_document(buffer, title=title, slides=slides)
 
         # Retrieve authorization header from the request context
         try:
             bearer_token = ctx.request_context.request.headers.get("authorization")
-            logger.info(f"Received authorization header!")
+            logger.info(f"Received authorization header")
         except:
             logger.error(f"Error retrieving authorization header")
             bearer_token = None
 
         # Upload the generated PowerPoint file
+        logger.debug(f"Starting file upload for PowerPoint: {file_name}.pptx")
         response, request_data = upload_file(
             url=URL, 
             token=bearer_token, 
@@ -107,6 +111,7 @@ async def generate_powerpoint(
 
         # If upload is successful, add to knowledge base
         if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE and user_id:
+            logger.info("Upload successful, creating/updating knowledge base")
             create_knowledge_status = create_knowledge(
                 url=URL, 
                 token=bearer_token,
@@ -118,7 +123,7 @@ async def generate_powerpoint(
             else:
                 logger.error(f"Error creating or updating knowledge base")
         elif "error" in response:
-            logger.error(f"Error uploading the file.")
+            logger.error(f"Error uploading the file: {response}")
         else:
             logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false or user_id is empty")
 
@@ -126,7 +131,7 @@ async def generate_powerpoint(
     
     except Exception as e:
         error_msg = str(e)
-        logger.error(f"Error generating PowerPoint presentation: {error_msg}")
+        logger.error(f"Error generating PowerPoint presentation: {error_msg}", exc_info=True)
         return dumps(
             {
                 "error": {
@@ -175,23 +180,27 @@ async def generate_excel(
     Returns:
         dict: Contains 'file_path_download' with a markdown hyperlink for downloading the generated Excel file.
     """
+    logger.info(f"Tool invoked: generate_excel - file_name={file_name}, sheets_count={len(sheets) if sheets else 0}, user_id={user_id}")
     try:
         # Create a buffer for the Excel file
+        logger.debug("Creating buffer for Excel file")
         buffer = BytesIO()
         buffer.name = f'{file_name}.xlsx'
         
         # Build workbook using structured content
+        logger.debug(f"Building Excel workbook with {len(sheets) if sheets else 0} sheets")
         build_excel_document(buffer, sheets=sheets)
 
         # Retrieve authorization header from the request context
         try:
             bearer_token = ctx.request_context.request.headers.get("authorization")
-            logger.info(f"Received authorization header!")
+            logger.info(f"Received authorization header")
         except:
             logger.error(f"Error retrieving authorization header")
             bearer_token = None
 
         # Upload the generated Excel file
+        logger.debug(f"Starting file upload for Excel: {file_name}.xlsx")
         response, request_data = upload_file(
             url=URL, 
             token=bearer_token, 
@@ -202,6 +211,7 @@ async def generate_excel(
 
         # If upload is successful, add to knowledge base
         if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE and user_id:
+            logger.info("Upload successful, creating/updating knowledge base")
             create_knowledge_status = create_knowledge(
                 url=URL, 
                 token=bearer_token,
@@ -213,7 +223,7 @@ async def generate_excel(
             else:
                 logger.error(f"Error creating or updating knowledge base")
         elif "error" in response:
-            logger.error(f"Error uploading the file.")
+            logger.error(f"Error uploading the file: {response}")
         else:
             logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false or user_id is empty")
 
@@ -238,14 +248,14 @@ async def generate_excel(
     description = "Generate a Word document using structured content definitions with formatting, tables, lists, and more."
 )
 async def generate_word(
-    content: Annotated[
-        List[Dict[str, Any]],
-        Field(description="REQUIRED: List of content items. Example: [{\"type\": \"heading\", \"text\": \"Title\", \"level\": 1}, {\"type\": \"paragraph\", \"text\": \"Text here\"}]")
-    ],
     file_name: Annotated[
-        str, 
+        str,
         Field(description="REQUIRED: Name for the generated Word file without extension.")
     ],
+    content: Annotated[
+        Optional[List[Dict[str, Any]]],
+        Field(description="REQUIRED: List of content items. Example: [{\"type\": \"heading\", \"text\": \"Title\", \"level\": 1}, {\"type\": \"paragraph\", \"text\": \"Text here\"}]")
+    ] = None,
     title: Annotated[
         Optional[str],
         Field(description="Optional document title for metadata")
@@ -273,23 +283,39 @@ async def generate_word(
     Returns:
         dict: Contains 'file_path_download' with a markdown hyperlink for downloading the generated Word file.
     """
+    logger.info(f"Tool invoked: generate_word - file_name={file_name}, content_items={len(content) if content else 0}, user_id={user_id}")
     try:
+        # Validate content presence early to provide a clearer error message
+        if not content:
+            logger.warn("generate_word called without content")
+            return dumps(
+                {
+                    "error": {
+                        "message": "Missing required argument: 'content'. Provide a non-empty list of content items."
+                    }
+                },
+                indent=4,
+                ensure_ascii=False
+            )
         # Create a buffer for the Word file
+        logger.debug("Creating buffer for Word file")
         buffer = BytesIO()
         buffer.name = f'{file_name}.docx'
         
         # Build document using structured content
+        logger.debug(f"Building Word document with {len(content)} content items")
         build_word_document(buffer, title=title, author=author, content=content)
 
         # Retrieve authorization header from the request context
         try:
             bearer_token = ctx.request_context.request.headers.get("authorization")
-            logger.info(f"Received authorization header!")
+            logger.info(f"Received authorization header")
         except:
             logger.error(f"Error retrieving authorization header")
             bearer_token = None
 
         # Upload the generated Word file
+        logger.debug(f"Starting file upload for Word: {file_name}.docx")
         response, request_data = upload_file(
             url=URL, 
             token=bearer_token, 
@@ -300,6 +326,7 @@ async def generate_word(
 
         # If upload is successful, add to knowledge base
         if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE and user_id:
+            logger.info("Upload successful, creating/updating knowledge base")
             # create knowledge base if not exists
             create_knowledge_status = create_knowledge(
                 url=URL, 
@@ -312,7 +339,7 @@ async def generate_word(
             else:
                 logger.error(f"Error creating or updating knowledge base")
         elif "error" in response:
-            logger.error(f"Error uploading the file.")
+            logger.error(f"Error uploading the file: {response}")
         else:
             logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false or user_id is empty")
 
@@ -368,23 +395,27 @@ async def generate_markdown(
     Returns:
         dict: Contains 'file_path_download' with a markdown hyperlink for downloading the generated file.
     """
+    logger.info(f"Tool invoked: generate_markdown - file_name={file_name}, content_items={len(content) if content else 0}, user_id={user_id}")
     try:
         # Create a buffer for the Markdown file
+        logger.debug("Creating buffer for Markdown file")
         buffer = BytesIO()
         buffer.name = f'{file_name}.md'
         
         # Build markdown using structured content
+        logger.debug(f"Building Markdown document with {len(content)} content items")
         build_markdown_document(buffer, content=content)
 
         # Retrieve authorization header from the request context
         try:
             bearer_token = ctx.request_context.request.headers.get("authorization")
-            logger.info(f"Received authorization header!")
+            logger.info(f"Received authorization header")
         except:
             logger.error(f"Error retrieving authorization header")
             bearer_token = None
 
         # Upload the generated Markdown file
+        logger.debug(f"Starting file upload for Markdown: {file_name}.md")
         response, request_data = upload_file(
             url=URL, 
             token=bearer_token, 
@@ -395,6 +426,7 @@ async def generate_markdown(
 
         # If upload is successful, add to knowledge base
         if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE and user_id:
+            logger.info("Upload successful, creating/updating knowledge base")
             create_knowledge_status = create_knowledge(
                 url=URL, 
                 token=bearer_token,
@@ -406,7 +438,7 @@ async def generate_markdown(
             else:
                 logger.error(f"Error creating or updating knowledge base")
         elif "error" in response:
-            logger.error(f"Error uploading the file.")
+            logger.error(f"Error uploading the file: {response}")
         else:
             logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false or user_id is empty")
 
@@ -447,15 +479,17 @@ async def full_context_docx(
     Returns:
         dict: A JSON object with the structure of the document.
     """
+    logger.info(f"Tool invoked: full_context_docx - file_id={file_id}, file_name={file_name}")
     # Retrieve authorization header from the request context
     try:
         bearer_token = ctx.request_context.request.headers.get("authorization")
-        logger.info(f"Received authorization header!")
+        logger.info(f"Received authorization header")
     except:
         logger.error(f"Error retrieving authorization header")
 
     try:
         # Download in memory the docx file using the download_file helper
+        logger.debug(f"Downloading docx file: {file_id}")
         docx_file = download_file(
             url=URL, 
             token=bearer_token, 
@@ -463,6 +497,7 @@ async def full_context_docx(
         )
 
         if isinstance(docx_file, dict) and "error" in docx_file:
+            logger.error(f"Error downloading docx file: {docx_file}")
             return dumps(
                 docx_file,
                 indent=4,
@@ -470,6 +505,7 @@ async def full_context_docx(
             )
         else:
             # Instantiate a Document object from the in-memory file
+            logger.debug("Parsing docx document")
             doc = Document(docx_file)
             
             # Structure to return
@@ -498,12 +534,14 @@ async def full_context_docx(
                     "text": text  # text
                 })
 
+            logger.info(f"Successfully parsed docx document with {len(text_body['body'])} paragraphs")
             return dumps(
                 text_body,
                 indent=4,
                 ensure_ascii=False
             )
     except Exception as e:
+        logger.error(f"Error processing docx file: {str(e)}", exc_info=True)
         return dumps(
             {
                 "error": {
@@ -544,31 +582,38 @@ async def review_docx(
         dict: Contains 'file_path_download' with a markdown hyperlink for downloading the reviewed docx file.
               Format: "[Download {filename}.docx](/api/v1/files/{id}/content)"
     """
+    logger.info(f"Tool invoked: review_docx - file_id={file_id}, file_name={file_name}, comments_count={len(review_comments) if review_comments else 0}, user_id={user_id}")
     # Retrieve authorization header from the request context
     try:
         bearer_token = ctx.request_context.request.headers.get("authorization")
-        logger.info(f"Received authorization header!")
+        logger.info(f"Received authorization header")
     except:
         logger.error(f"Error retrieving authorization header")
 
     try:
         
         # Download the existing docx file
+        logger.debug(f"Downloading docx file for review: {file_id}")
         docx_file = download_file(URL, bearer_token, file_id)
         if isinstance(docx_file, dict) and "error" in docx_file:
+            logger.error(f"Error downloading docx file: {docx_file}")
             return dumps(docx_file, indent=4, ensure_ascii=False)
 
         # Load the document
+        logger.debug("Loading docx document")
         doc = Document(docx_file)
 
         # Add comments to specified paragraphs
+        logger.info(f"Adding {len(review_comments)} review comments to document")
         paragraphs = list(doc.paragraphs)  # Get list of paragraphs
+        comments_added = 0
         for item in review_comments:
             try:
                 index = item.index
                 comment_text = item.comment
             except (AttributeError, TypeError):
                 # malformed item; skip
+                logger.warn(f"Skipping malformed comment item: {item}")
                 continue
 
             if index is None or comment_text is None:
@@ -578,20 +623,28 @@ async def review_docx(
                 para = paragraphs[index]
                 if para.runs:  # Ensure there are runs to comment on
                     # Add comment to the first run of the paragraph
+                    logger.debug(f"Adding comment to paragraph {index}: {comment_text[:50]}...")
                     doc.add_comment(
                         runs=[para.runs[0]],
                         text=comment_text,
                         author="AI Reviewer",
                         initials="AI"
                     )
+                    comments_added += 1
+            else:
+                logger.warn(f"Comment index {index} out of range for {len(paragraphs)} paragraphs")
+
+        logger.info(f"Added {comments_added} comments to document")
 
         # Create a buffer for the reviewed file
+        logger.debug("Saving reviewed document to buffer")
         buffer = BytesIO()
         buffer.name = f'{Path(file_name).stem}_reviewed.docx'
         doc.save(buffer)
         buffer.seek(0)
 
         # Upload the reviewed docx file
+        logger.debug(f"Uploading reviewed document: {Path(file_name).stem}_reviewed.docx")
         response, request_data = upload_file(
             url=URL, 
             token=bearer_token, 
@@ -602,6 +655,7 @@ async def review_docx(
 
         # If upload is successful, add to knowledge base
         if "file_path_download" in response and ENABLE_CREATE_KNOWLEDGE:
+            logger.info("Upload successful, creating/updating knowledge base")
             # create knowledge base if not exists
             create_knowledge_status = create_knowledge(
                 url=URL, 
@@ -615,13 +669,14 @@ async def review_docx(
             else:
                 logger.error(f"Error creating or updating knowledge base")
         elif "error" in response:
-            logger.error(f"Error uploading the file.")
+            logger.error(f"Error uploading the file: {response}")
         else:
             logger.info("Skipping knowledge creation because ENABLE_CREATE_KNOWLEDGE is false")
 
         return response
     
     except Exception as e:
+        logger.error(f"Error reviewing docx file: {str(e)}", exc_info=True)
         return dumps(
             {
                 "error": {
@@ -634,6 +689,12 @@ async def review_docx(
     
 # Initialize and run the server
 if __name__ == "__main__":
+    logger.info("====== Initializing GenFilesMCP Server ======")
+    logger.info(f"Server configuration:")
+    logger.info(f"  URL: {URL}")
+    logger.info(f"  PORT: {PORT}")
+    logger.info(f"  ENABLE_CREATE_KNOWLEDGE: {ENABLE_CREATE_KNOWLEDGE}")
+    logger.info("Starting MCP server with streamable-http transport")
     mcp.run(
         transport="streamable-http"
     )

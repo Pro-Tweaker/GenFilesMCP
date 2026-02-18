@@ -7,6 +7,9 @@ from docx import Document
 from docx.shared import Pt, RGBColor, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from typing import List, Dict, Any, Optional, Tuple
+import logging
+
+logger = logging.getLogger("GenFilesMCP")
 
 
 def build_word_document(
@@ -33,25 +36,36 @@ def build_word_document(
         {"type": "page_break"},
     ]
     """
+    logger.info("Starting Word document generation")
     try:
         doc = Document()
+        logger.debug("Document object created")
         
         # Set document metadata
         if title:
             doc.core_properties.title = title
+            logger.debug(f"Document title set to: {title}")
         if author:
             doc.core_properties.author = author
+            logger.debug(f"Document author set to: {author}")
         
         # Process content
         if content:
-            for item in content:
+            logger.info(f"Processing {len(content)} content items")
+            for idx, item in enumerate(content):
+                logger.debug(f"Processing item {idx + 1}: type={item.get('type')}")
                 _process_content_item(doc, item)
+        else:
+            logger.debug("No content provided for Word document")
         
         # Save to buffer
+        logger.debug("Saving Word document to buffer")
         doc.save(buffer)
         buffer.seek(0)
+        logger.info("Word document generated successfully")
         
     except Exception as e:
+        logger.error(f"Failed to generate Word document: {str(e)}", exc_info=True)
         raise Exception(f"Failed to generate Word document: {str(e)}")
 
 
@@ -59,6 +73,7 @@ def _process_content_item(doc: Document, item: Dict[str, Any]) -> None:
     """Process individual content items and add them to the document."""
     
     item_type = item.get("type", "").lower()
+    logger.debug(f"Processing content item type: {item_type}")
     
     if item_type == "heading":
         _add_heading(doc, item)

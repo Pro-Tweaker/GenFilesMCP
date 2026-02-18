@@ -8,6 +8,9 @@ from pptx.util import Inches, Pt
 from pptx.enum.text import PP_ALIGN
 from pptx.dml.color import RGBColor
 from typing import List, Dict, Any, Optional
+import logging
+
+logger = logging.getLogger("GenFilesMCP")
 
 
 def build_powerpoint_document(
@@ -40,29 +43,40 @@ def build_powerpoint_document(
         }
     ]
     """
+    logger.info(f"Starting PowerPoint presentation generation with {len(slides) if slides else 0} slides")
     try:
         prs = Presentation()
+        logger.debug("Presentation object created")
         
         # Set presentation dimensions if needed
         prs.slide_width = Inches(10)
         prs.slide_height = Inches(7.5)
+        logger.debug("Presentation dimensions set")
         
         # Add slides
         if slides:
-            for slide_def in slides:
+            logger.info(f"Adding {len(slides)} slides to presentation")
+            for idx, slide_def in enumerate(slides):
+                logger.debug(f"Processing slide {idx + 1}: {slide_def.get('layout', 'unknown')}")
                 _add_slide(prs, slide_def)
+        else:
+            logger.debug("No slides provided")
         
         # Save to buffer
+        logger.debug("Saving PowerPoint presentation to buffer")
         prs.save(buffer)
         buffer.seek(0)
+        logger.info("PowerPoint presentation generated successfully")
         
     except Exception as e:
+        logger.error(f"Failed to generate PowerPoint presentation: {str(e)}", exc_info=True)
         raise Exception(f"Failed to generate PowerPoint presentation: {str(e)}")
 
 
 def _add_slide(prs: Presentation, slide_def: Dict[str, Any]) -> None:
     """Add a slide to the presentation."""
     layout_name = slide_def.get("layout", "title_and_content")
+    logger.debug(f"Adding slide with layout: {layout_name}")
     
     # Get layout
     if layout_name == "title_slide":

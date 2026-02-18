@@ -1,6 +1,9 @@
 from requests import post
 from json import dumps
 from io import BytesIO
+import logging
+
+logger = logging.getLogger("GenFilesMCP")
 
 def upload_file(url: str, token: str, file_data: BytesIO, filename:str, file_type:str) -> dict:
     """ 
@@ -16,6 +19,8 @@ def upload_file(url: str, token: str, file_data: BytesIO, filename:str, file_typ
               Format: "[Download {filename}.{file_type}](/api/v1/files/{id}/content)"
               On error: {"error": {"message": "error description"}}
     """
+    logger.info(f"Starting file upload - filename: {filename}, type: {file_type}")
+    
     # MIME type mapping
     mime_types = {
         'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -25,28 +30,36 @@ def upload_file(url: str, token: str, file_data: BytesIO, filename:str, file_typ
     }
     
     mime_type = mime_types.get(file_type, 'application/octet-stream')
+    logger.debug(f"MIME type for {file_type}: {mime_type}")
     
     # Ensure the URL ends with '/api/v1/files/'
     url = f'{url}/api/v1/files/'
+    logger.debug(f"Upload URL: {url}")
 
     # Prepare headers and files for the request
     headers = {
         'Authorization': token,
         'Accept': 'application/json'
     }
+    logger.debug("Headers prepared for file upload request")
  
     # Handle file_like: assume it's a file-like object (e.g., BytesIO) with .name attribute set
     files = {'file': (f"{filename}.{file_type}", file_data, mime_type)}
+    logger.debug(f"File prepared for upload: {filename}.{file_type}")
 
     # params for the request
     params={"process": "true", "process_in_background": "false"}
+    logger.debug(f"Upload parameters: {params}")
 
     # Make the POST request to upload the file
     response = post(url, headers=headers, files=files, params=params, timeout=60)
+    logger.debug(f"Upload response status code: {response.status_code}")
 
     if response.status_code != 200:
-       return dumps({"error":{"message": f'Error uploading file: {response.status_code}, {response.text}'}}), response
+        logger.error(f"Error uploading file: HTTP {response.status_code}, {response.text}")
+        return dumps({"error":{"message": f'Error uploading file: {response.status_code}, {response.text}'}}), response
     elif response.status_code == 200:
+        logger.info(f"File uploaded successfully - filename: {filename}.{file_type}")
         return dumps({
             "file_path_download": f"[Download {filename}.{file_type}](/api/v1/files/{response.json()['id']}/content)"
             },

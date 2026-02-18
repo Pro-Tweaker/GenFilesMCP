@@ -6,6 +6,9 @@ from io import BytesIO
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from typing import List, Dict, Any, Optional
+import logging
+
+logger = logging.getLogger("GenFilesMCP")
 
 
 def build_excel_document(
@@ -35,23 +38,31 @@ def build_excel_document(
         }
     ]
     """
+    logger.info(f"Starting Excel document generation with {len(sheets) if sheets else 0} sheets")
     try:
         wb = Workbook()
+        logger.debug("Workbook created")
         wb.remove(wb.active)  # Remove default sheet
         
         # Add sheets
         if sheets:
-            for sheet_def in sheets:
+            logger.info(f"Adding {len(sheets)} sheets to workbook")
+            for idx, sheet_def in enumerate(sheets):
+                logger.debug(f"Processing sheet {idx + 1}: {sheet_def.get('name', 'Unnamed')}")
                 _add_sheet(wb, sheet_def)
         else:
             # Create default empty sheet
+            logger.debug("No sheets provided, creating default sheet")
             wb.create_sheet("Sheet1")
         
         # Save to buffer
+        logger.debug("Saving workbook to buffer")
         wb.save(buffer)
         buffer.seek(0)
+        logger.info("Excel document generated successfully")
         
     except Exception as e:
+        logger.error(f"Failed to generate Excel document: {str(e)}", exc_info=True)
         raise Exception(f"Failed to generate Excel document: {str(e)}")
 
 
@@ -59,6 +70,7 @@ def _add_sheet(wb: Workbook, sheet_def: Dict[str, Any]) -> None:
     """Add a sheet to the workbook."""
     sheet_name = sheet_def.get("name", "Sheet1")
     data = sheet_def.get("data", [])
+    logger.debug(f"Creating sheet: {sheet_name} with {len(data)} rows")
     
     ws = wb.create_sheet(sheet_name)
     
